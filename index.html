@@ -1,0 +1,261 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Tecton · Instalaciones eléctricas para comercios</title>
+    <meta
+      name="description"
+      content="Tecton diseña e instala tableros, cableado, iluminación y cartelería luminosa para locales, oficinas e industrias."
+    />
+    <meta name="theme-color" content="#04060a" />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+  </head>
+  <body>
+    <div class="loader" id="loader" aria-hidden="true">
+      <div class="loader__inner">
+        <svg class="loader__bolt" viewBox="0 0 24 24"><path d="M13.5 2 4 13.5h6.5L9 22l10-12.5h-6.6L13.5 2Z" /></svg>
+        <span>Conectando el tablero…</span>
+      </div>
+    </div>
+
+    <canvas id="scene" aria-hidden="true"></canvas>
+    <div class="scrim" aria-hidden="true"></div>
+
+    <header class="header">
+      <a href="#top" class="brand" aria-label="Tecton, inicio">
+        <svg class="brand__mark" viewBox="0 0 32 32" aria-hidden="true">
+          <rect width="32" height="32" rx="7" />
+          <path d="M17.6 5 8.5 18h6.3l-1.6 9 9.6-13.4h-6.4L17.6 5Z" />
+        </svg>
+        <span class="brand__word">TECTON</span>
+      </a>
+      <nav class="nav" aria-label="Principal">
+        <a href="#servicios">Servicios</a>
+        <a href="#mantenimiento">Mantenimiento</a>
+      </nav>
+      <a class="cta" href="#contacto">
+        <span class="cta__dot" aria-hidden="true"></span>
+        <span class="cta__label">Pedí tu presupuesto</span>
+        <span class="cta__label--short">Presupuesto</span>
+        <span class="cta__arrow" aria-hidden="true">
+          <svg viewBox="0 0 16 16"><path d="M3 8h9M8.5 4.5 12 8l-3.5 3.5" /></svg>
+        </span>
+      </a>
+    </header>
+
+    <main id="top">
+      <section class="story story--hero" data-stage="0">
+        <div class="story__inner">
+          <p class="eyebrow">Tecton · Instalaciones eléctricas</p>
+          <h1 class="hero__title">Todo local<br />empieza <span class="dim">a oscuras.</span></h1>
+          <p class="lead">
+            Tableros, cableado, iluminación y cartelería para comercios, oficinas e industrias. Nosotros nos ocupamos de
+            que se encienda.
+          </p>
+          <div class="actions">
+            <a class="btn btn--primary" href="#contacto">Pedí tu presupuesto</a>
+            <a class="btn btn--ghost" href="#servicios">Ver cómo trabajamos</a>
+          </div>
+        </div>
+        <div class="scroll-cue" aria-hidden="true">
+          <span class="scroll-cue__switch"><i></i></span>
+          Bajá para encender el local
+        </div>
+      </section>
+
+      <section class="story" data-stage="1" id="servicios">
+        <div class="story__inner">
+          <p class="circuit"><span class="circuit__num">01</span> Tablero eléctrico</p>
+          <h2>Todo arranca en el tablero.</h2>
+          <p>
+            Diseñamos, armamos y conectamos tableros con las protecciones que tu instalación necesita. Cada circuito
+            identificado, cada térmica en su lugar.
+          </p>
+          <ul class="ticks">
+            <li>Tableros principales y seccionales</li>
+            <li>Protecciones térmicas y disyuntores diferenciales</li>
+            <li>Puesta a tierra y mediciones</li>
+          </ul>
+        </div>
+      </section>
+
+      <section class="story" data-stage="2" id="cableado">
+        <div class="story__inner">
+          <p class="circuit"><span class="circuit__num">02</span> Cableado y canalizaciones</p>
+          <h2>La energía llega a cada rincón.</h2>
+          <p>
+            Cañerías prolijas, cables bien dimensionados y circuitos separados por uso. Instalaciones nuevas,
+            ampliaciones y recableado de locales en funcionamiento.
+          </p>
+          <ul class="ticks">
+            <li>Cañerías, bandejas y cablecanales</li>
+            <li>Circuitos de iluminación, tomas y fuerza motriz</li>
+            <li>Obras coordinadas con tus horarios</li>
+          </ul>
+        </div>
+      </section>
+
+      <section class="story" data-stage="3" id="iluminacion">
+        <div class="story__inner">
+          <p class="circuit"><span class="circuit__num">03</span> Iluminación</p>
+          <h2>Luz pensada, no solo puesta.</h2>
+          <p>
+            Calculamos cuánta luz necesita cada espacio y elegimos luminarias LED eficientes, para que tu local se vea
+            bien y consuma menos.
+          </p>
+          <ul class="ticks">
+            <li>Proyecto lumínico</li>
+            <li>Luminarias LED de bajo consumo</li>
+            <li>Escenas y dimerización</li>
+          </ul>
+        </div>
+      </section>
+
+      <section class="story" data-stage="4" id="exhibicion">
+        <div class="story__inner">
+          <p class="circuit"><span class="circuit__num">04</span> Exhibición</p>
+          <h2>Que tus productos sean protagonistas.</h2>
+          <p>
+            Tiras LED en estanterías, spots dirigidos y vidrieras iluminadas: luz de acento que guía la mirada de tus
+            clientes hacia lo que vendés.
+          </p>
+          <ul class="ticks">
+            <li>Iluminación de góndolas y estantes</li>
+            <li>Spots sobre riel</li>
+            <li>Mostradores y vidrieras</li>
+          </ul>
+        </div>
+      </section>
+
+      <section class="story" data-stage="5" id="carteleria">
+        <div class="story__inner">
+          <p class="circuit"><span class="circuit__num">05</span> Cartelería luminosa</p>
+          <h2>Que te vean desde la vereda.</h2>
+          <p>
+            Carteles luminosos, neón LED e iluminación de fachada para que tu marca se note de noche y destaque de día.
+          </p>
+          <ul class="ticks">
+            <li>Carteles y letras corpóreas iluminadas</li>
+            <li>Neón LED a medida</li>
+            <li>Iluminación de fachadas y marquesinas</li>
+          </ul>
+        </div>
+      </section>
+
+      <section class="story" data-stage="6" id="mantenimiento">
+        <div class="story__inner">
+          <p class="circuit"><span class="circuit__num">06</span> Mantenimiento</p>
+          <h2>Abierto. <span class="lit">Y que siga así.</span></h2>
+          <p>
+            Mantenimiento preventivo, atención de urgencias y certificaciones, para que tu local nunca se quede a
+            oscuras.
+          </p>
+          <ul class="ticks">
+            <li>Mantenimiento preventivo programado</li>
+            <li>Urgencias eléctricas</li>
+            <li>Certificados de instalación</li>
+          </ul>
+        </div>
+      </section>
+
+      <section class="contact" id="contacto" aria-labelledby="contact-title">
+        <div class="contact__inner">
+          <p class="eyebrow">Contacto</p>
+          <h2 id="contact-title">¿Encendemos el tuyo?</h2>
+          <p class="lead">Contanos qué necesitás y te pasamos un presupuesto sin cargo.</p>
+
+          <form class="form" id="contact-form" novalidate>
+            <div class="form__row">
+              <label>
+                <span>Nombre</span>
+                <input name="nombre" autocomplete="name" required />
+              </label>
+              <label>
+                <span>Teléfono o email</span>
+                <input name="contacto" autocomplete="email" required />
+              </label>
+            </div>
+            <label>
+              <span>¿Qué necesitás?</span>
+              <select name="tipo">
+                <option>Instalación nueva</option>
+                <option>Tablero eléctrico</option>
+                <option>Iluminación</option>
+                <option>Cartelería luminosa</option>
+                <option>Mantenimiento o urgencia</option>
+                <option>Otro</option>
+              </select>
+            </label>
+            <label>
+              <span>Contanos un poco más</span>
+              <textarea name="mensaje" rows="3" placeholder="Tipo de local, metros, zona…"></textarea>
+            </label>
+            <button class="btn btn--primary btn--block" type="submit">Pedir presupuesto</button>
+            <p class="form__status" id="form-status" role="status" aria-live="polite"></p>
+          </form>
+        </div>
+      </section>
+    </main>
+
+    <footer class="footer" id="footer">
+      <div class="footer__strip" aria-hidden="true"></div>
+
+      <div class="footer__top">
+        <div class="footer__brand">
+          <a href="#top" class="brand" aria-label="Tecton, volver arriba">
+            <svg class="brand__mark" viewBox="0 0 32 32" aria-hidden="true">
+              <rect width="32" height="32" rx="7" />
+              <path d="M17.6 5 8.5 18h6.3l-1.6 9 9.6-13.4h-6.4L17.6 5Z" />
+            </svg>
+            <span class="brand__word">TECTON</span>
+          </a>
+          <p>Instalaciones eléctricas, iluminación y cartelería para comercios, oficinas e industrias.</p>
+          <a class="footer__cta" href="#contacto">
+            Pedí tu presupuesto
+            <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8h9M8.5 4.5 12 8l-3.5 3.5" /></svg>
+          </a>
+        </div>
+
+        <nav class="footer__cols" aria-label="Pie de página">
+          <div>
+            <h3>Servicios</h3>
+            <ul>
+              <li><a href="#servicios">Tableros eléctricos</a></li>
+              <li><a href="#cableado">Cableado y canalizaciones</a></li>
+              <li><a href="#iluminacion">Iluminación</a></li>
+              <li><a href="#exhibicion">Exhibición y vidrieras</a></li>
+              <li><a href="#carteleria">Cartelería luminosa</a></li>
+              <li><a href="#mantenimiento">Mantenimiento</a></li>
+            </ul>
+          </div>
+          <div>
+            <h3>Contacto</h3>
+            <!-- TODO: completar con los datos reales de Tecton -->
+            <ul>
+              <li><a href="#contacto">Formulario de presupuesto</a></li>
+              <li><a href="#" data-todo="whatsapp">WhatsApp</a></li>
+              <li><a href="#" data-todo="email">Email</a></li>
+              <li><a href="#" data-todo="instagram">Instagram</a></li>
+            </ul>
+          </div>
+        </nav>
+      </div>
+
+      <div class="footer__word" aria-hidden="true">
+        <span data-l="T">T</span><span data-l="E">E</span><span data-l="C">C</span><span data-l="T">T</span><span data-l="O">O</span><span data-l="N">N</span>
+      </div>
+
+      <div class="footer__bottom">
+        <span>© <span id="year"></span> Tecton. Todos los derechos reservados.</span>
+        <span class="footer__status"><i aria-hidden="true"></i>Todos los circuitos encendidos</span>
+        <a href="#top" class="footer__up">
+          Volver arriba
+          <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 13V4M4.5 7.5 8 4l3.5 3.5" /></svg>
+        </a>
+      </div>
+    </footer>
+
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>
