@@ -29,13 +29,24 @@ const smooth = (a, b, v) => {
   return t * t * (3 - 2 * t);
 };
 
-export function buildStore(scene, { shadows = true } = {}) {
+export function buildStore(scene, { shadows = true, lite = false } = {}) {
   const root = new THREE.Group();
   scene.add(root);
 
   const switches = [];
   const cables = [];
   const tickers = [];
+  // luces de detalle: en modo liviano no se agregan (cada luz encarece cada píxel del local)
+  const detail = (...objs) => {
+    if (!lite) root.add(...objs);
+  };
+  // las sombras solo se recalculan cuando algo que las proyecta se mueve (las puertas)
+  let moved = true;
+  const turn = (obj, y) => {
+    if (obj.rotation.y === y) return;
+    obj.rotation.y = y;
+    moved = true;
+  };
 
   /* ---------------------------------------------------------------- */
   /* Materiales                                                        */
@@ -196,7 +207,7 @@ export function buildStore(scene, { shadows = true } = {}) {
   block(doorFront, M.metalDark, [0, 1.2], [2.2, 2.28], [-0.025, 0.025]);
   block(doorFront, M.metalDark, [1.02, 1.06], [0.9, 1.5], [0.03, 0.07]); // manija
   tickers.push((t, dt, s) => {
-    doorFront.rotation.y = 1.15 * smooth(5.55, 5.95, s);
+    turn(doorFront, 1.15 * smooth(5.55, 5.95, s));
   });
 
   // apliques de fachada (bañan los pilares con luz)
@@ -217,7 +228,8 @@ export function buildStore(scene, { shadows = true } = {}) {
     const upL = new THREE.SpotLight(WARM, 0, 0, 0.35, 0.8, 2);
     upL.position.set(x, 2.28, 3.3);
     upL.target.position.set(x, 3.4, 3.36);
-    root.add(down, down.target, upL, upL.target);
+    root.add(down, down.target);
+    detail(upL, upL.target);
     addSwitch({
       at: 4.36,
       duration: 0.7,
@@ -285,11 +297,11 @@ export function buildStore(scene, { shadows = true } = {}) {
 
   const panelLight = new THREE.PointLight('#c8ffd6', 0, 3.5, 2);
   panelLight.position.set(-2.9, 1.7, 0.85);
-  root.add(panelLight);
+  detail(panelLight);
   addSwitch({ at: 0.58, duration: 0.5, pattern: 'led', apply: (lv) => (panelLight.intensity = lv * 0.45) });
 
   tickers.push((t, dt, s) => {
-    doorPivot.rotation.y = -1.95 * smooth(0.12, 0.55, s);
+    turn(doorPivot, -1.95 * smooth(0.12, 0.55, s));
   });
 
   /* ---------------------------------------------------------------- */
@@ -388,8 +400,19 @@ export function buildStore(scene, { shadows = true } = {}) {
   const fill = new THREE.RectAreaLight('#ffe2c2', 0, 7.6, 5.6);
   fill.position.set(0, 3.0, 0);
   fill.lookAt(0, 0, 0);
-  root.add(fill);
-  addSwitch({ at: 2.72, duration: 1.4, pattern: 'led', apply: (lv) => (fill.intensity = lv * 0.55) });
+  detail(fill);
+  const fillLite = new THREE.PointLight('#ffe2c2', 0, 0, 2);
+  fillLite.position.set(0, 2.9, 0);
+  if (lite) root.add(fillLite);
+  addSwitch({
+    at: 2.72,
+    duration: 1.4,
+    pattern: 'led',
+    apply: (lv) => {
+      fill.intensity = lv * 0.55;
+      fillLite.intensity = lv * 7;
+    },
+  });
 
   /* ---------------------------------------------------------------- */
   /* Estanterías con tiras LED + spots sobre riel                      */
@@ -421,7 +444,7 @@ export function buildStore(scene, { shadows = true } = {}) {
     const rect = new THREE.RectAreaLight('#ffd7a3', 0, 4.1, 0.06);
     rect.position.set(-1.5, y - 0.035, -2.7);
     rect.lookAt(-1.5, y - 1, -2.72);
-    root.add(rect);
+    detail(rect);
     addSwitch({
       at: 3.22 + k * 0.1,
       duration: 0.5,
@@ -502,7 +525,7 @@ export function buildStore(scene, { shadows = true } = {}) {
   const barLight = new THREE.RectAreaLight(WARM, 0, 1.15, 0.06);
   barLight.position.set(3.05, 2.36, -1.6);
   barLight.lookAt(3.05, 0, -1.6);
-  root.add(barLight);
+  detail(barLight);
   addSwitch({
     at: 3.78,
     duration: 0.6,
@@ -647,7 +670,7 @@ export function buildStore(scene, { shadows = true } = {}) {
   root.add(neonLight);
   const neonFill = new THREE.PointLight(ENERGY, 0, 3, 2);
   neonFill.position.set(-1.3, 2.9, 3.7);
-  root.add(neonFill);
+  detail(neonFill);
   tickers.push(() => {
     const avg = neonLevels.slice(1).reduce((a, b) => a + (b || 0), 0) / word.length;
     neonLight.intensity = avg * 4.5;
@@ -670,7 +693,7 @@ export function buildStore(scene, { shadows = true } = {}) {
   cyl(root, M.cord, 0.002, 0.002, 0.45, [2.3, 2.2, 2.93], 4);
   const openLight = new THREE.PointLight('#ff4d7a', 0, 2.6, 2);
   openLight.position.set(2.05, 1.85, 3.25);
-  root.add(openLight);
+  detail(openLight);
   const pink = new THREE.Color('#ff3d6e');
   const dim = new THREE.Color('#3a2a30');
   addSwitch({
@@ -733,6 +756,9 @@ export function buildStore(scene, { shadows = true } = {}) {
       u.uPower.value = 1 - 0.6 * smooth(2.2, 3.2, s) - 0.15 * smooth(5.0, 6.0, s);
     }
     for (const fn of tickers) fn(time, dt, s);
+    const shadowsDirty = moved;
+    moved = false;
+    return shadowsDirty;
   }
 
   return { root, update };

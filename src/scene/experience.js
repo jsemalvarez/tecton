@@ -13,14 +13,47 @@ const smooth = (a, b, v) => {
   return t * t * (3 - 2 * t);
 };
 
-export function createExperience(canvas, { mobile = false } = {}) {
-  const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' });
-  const maxDpr = mobile ? 1.5 : 1.75;
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, maxDpr));
+// Placas de video integradas viejas (Intel HD/UHD) y render por software: van en modo liviano
+const WEAK_GPU = /Intel.*\b(U?HD|GMA)\b|Mali-[GT]?\d{2,3}\b|Adreno\D*[3-5]\d\d\b|PowerVR|SwiftShader|llvmpipe|Basic Render/i;
+
+function gpuName(renderer) {
+  const gl = renderer.getContext();
+  const info = gl.getExtension('WEBGL_debug_renderer_info');
+  return String(gl.getParameter(info ? info.UNMASKED_RENDERER_WEBGL : gl.RENDERER) || '');
+}
+
+export function createExperience(canvas, { mobile = false, forceLite = null } = {}) {
+  // sin aceleración por hardware (render por software) el 3D iría a pocos cuadros por segundo:
+  // en ese caso falla acá y main.js muestra la versión sin 3D
+  const renderer = new THREE.WebGLRenderer({
+    canvas,
+    antialias: false,
+    powerPreference: 'high-performance',
+    failIfMajorPerformanceCaveat: true,
+  });
+  const gpu = gpuName(renderer);
+  // modo liviano: sin sombras ni antialiasing y con menos resolución interna
+  const lite = forceLite ?? (mobile || WEAK_GPU.test(gpu));
+  const baseDpr = Math.min(window.devicePixelRatio || 1, lite && !mobile ? 1 : 1.5);
+  renderer.setPixelRatio(baseDpr);
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1;
-  renderer.shadowMap.enabled = !mobile;
+  renderer.shadowMap.enabled = !lite;
   renderer.shadowMap.type = THREE.PCFShadowMap;
+  // la escena es casi toda fija: las sombras se recalculan solo cuando se mueve una puerta
+  renderer.shadowMap.autoUpdate = false;
+
+  // Fallas que dejan el local en negro: main.js las consulta con failed() y reintenta
+  // en modo liviano o sigue sin 3D.
+  let failure = null;
+  renderer.debug.onShaderError = (gl, program) => {
+    failure = failure || 'shader';
+    console.warn('Un shader no compiló en esta placa de video:', gl.getProgramInfoLog(program));
+  };
+  const onLost = () => {
+    failure = failure || 'context-lost';
+  };
+  canvas.addEventListener('webglcontextlost', onLost);
   RectAreaLightUniformsLib.init();
 
   const scene = new THREE.Scene();
@@ -39,7 +72,7 @@ export function createExperience(canvas, { mobile = false } = {}) {
   const moon = new THREE.DirectionalLight('#8fa9dc', 0.45);
   // desde atrás: recorta bordes y deja el frente y el interior en penumbra
   moon.position.set(-8, 10, -7);
-  if (!mobile) {
+  if (!lite) {
     moon.castShadow = true;
     moon.shadow.mapSize.set(2048, 2048);
     const c = moon.shadow.camera;
@@ -54,13 +87,13 @@ export function createExperience(canvas, { mobile = false } = {}) {
   }
   scene.add(moon, moon.target);
 
-  const store = buildStore(scene, { shadows: !mobile });
+  const store = buildStore(scene, { shadows: !lite, lite });
 
   const camera = new THREE.PerspectiveCamera(34, 1, 0.05, 90);
 
   const composer = new EffectComposer(
     renderer,
-    new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: mobile ? 0 : 4 }),
+    new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: lite ? 0 : 4 }),
   );
   composer.addPass(new RenderPass(scene, camera));
   const bloom = new UnrealBloomPass(new THREE.Vector2(1, 1), 0.75, 0.6, 0.9);
@@ -70,10 +103,73 @@ export function createExperience(canvas, { mobile = false } = {}) {
   let width = 1;
   let height = 1;
 
+  /* Calidad adaptable: si la placa de video no llega a ~40 cuadros por segundo,
+     primero se apaga el antialiasing y después se baja la resolución interna. */
+  const DPR_STEPS = [1, 1, 0.82, 0.68, 0.56];
+  let quality = lite ? 1 : 0;
+  let warmup = 1.2;
+  let windowTime = 0;
+  let slowStrikes = 0;
+  let lastFrameAt = 0;
+  const frameTimes = [];
+  const LAST = DPR_STEPS.length - 1;
+
+  function setQuality(level) {
+    quality = level;
+    if (quality >= 1) {
+      for (const rt of [composer.renderTarget1, composer.renderTarget2]) {
+        if (rt.samples === 0) continue;
+        rt.samples = 0;
+        rt.dispose();
+      }
+    }
+    resize();
+  }
+
+  // al volver a la pestaña los primeros cuadros vienen lentos: no cuentan
+  const onVisibility = () => {
+    warmup = 1;
+    windowTime = 0;
+    frameTimes.length = 0;
+  };
+  document.addEventListener('visibilitychange', onVisibility);
+
+  // dt real entre cuadros (main.js lo recorta para las animaciones; acá hace falta el verdadero)
+  function adapt() {
+    const now = performance.now();
+    const dt = lastFrameAt ? (now - lastFrameAt) / 1000 : 0;
+    lastFrameAt = now;
+    if (warmup > 0) {
+      warmup -= dt;
+      return;
+    }
+    frameTimes.push(dt);
+    windowTime += dt;
+    if (windowTime < 1.2 || (frameTimes.length < 8 && windowTime < 3)) return;
+    frameTimes.sort((a, b) => a - b);
+    const median = frameTimes[frameTimes.length >> 1];
+    frameTimes.length = 0;
+    windowTime = 0;
+    if (median > 1 / 42 && quality < LAST) {
+      // cuanto más lento, más escalones de una (debajo de ~8 cuadros por segundo, al mínimo)
+      const jump = median > 1 / 8 ? LAST : median > 1 / 22 ? 2 : 1;
+      setQuality(Math.min(LAST, quality + jump));
+      warmup = 0.4; // que se asiente el cambio antes de volver a medir
+      slowStrikes = 0;
+    } else if (quality === LAST && median > 1 / 12) {
+      // ya al mínimo y todavía a menos de 12 cuadros por segundo: esta PC no puede con el 3D
+      slowStrikes += median > 1 / 4 ? 2 : 1;
+      if (slowStrikes >= 2) failure = failure || 'slow';
+    } else {
+      slowStrikes = 0;
+    }
+  }
+
   function resize() {
     width = window.innerWidth;
     height = window.innerHeight;
     const aspect = width / height;
+    renderer.setPixelRatio(baseDpr * DPR_STEPS[quality]);
     renderer.setSize(width, height, false);
     composer.setPixelRatio(renderer.getPixelRatio());
     composer.setSize(width, height);
@@ -104,7 +200,7 @@ export function createExperience(canvas, { mobile = false } = {}) {
   const up = new THREE.Vector3();
 
   function render(time, dt, s, pointer, reducedMotion) {
-    store.update(time, dt, s, reducedMotion);
+    if (store.update(time, dt, s, reducedMotion)) renderer.shadowMap.needsUpdate = true;
 
     cameraAt(s, pos, tgt);
     // un poco de vida: paralaje con el mouse y respiración suave
@@ -130,6 +226,17 @@ export function createExperience(canvas, { mobile = false } = {}) {
     bloom.strength = 0.7 + 0.25 * smooth(4, 5, s);
 
     composer.render(dt);
+    adapt();
+  }
+
+  function dispose() {
+    document.removeEventListener('visibilitychange', onVisibility);
+    canvas.removeEventListener('webglcontextlost', onLost);
+    pmrem.dispose();
+    composer.dispose?.();
+    renderer.dispose();
+    // libera la memoria de la placa enseguida (si el contexto no se perdió ya)
+    if (!renderer.getContext().isContextLost()) renderer.forceContextLoss();
   }
 
   // depuración: qué hay en un punto de la pantalla (coordenadas 0…1)
@@ -149,5 +256,13 @@ export function createExperience(canvas, { mobile = false } = {}) {
   }
 
   resize();
-  return { renderer, scene, camera, resize, render, pick, setShift };
+
+  // Compila los shaders antes del primer cuadro y en paralelo, sin congelar la página
+  // (en Windows cada shader con tantas luces tarda bastante). Se compilan contra el
+  // render target del composer para que sean los mismos programas que se usan después.
+  renderer.setRenderTarget(composer.readBuffer);
+  const ready = renderer.compileAsync(scene, camera).catch(() => {});
+  renderer.setRenderTarget(null);
+
+  return { renderer, scene, camera, resize, render, pick, setShift, ready, gpu, lite, dispose, failed: () => failure, quality: () => quality };
 }

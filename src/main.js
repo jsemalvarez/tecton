@@ -6,7 +6,7 @@ const root = document.documentElement;
 const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 const lowPower = window.matchMedia('(max-width: 900px), (pointer: coarse)').matches;
 
-const canvas = document.getElementById('scene');
+let canvas = document.getElementById('scene');
 const stories = [...document.querySelectorAll('.story')];
 const contact = document.getElementById('contacto');
 const footer = document.getElementById('footer');
@@ -80,7 +80,12 @@ function targetY(el) {
   const stage = el.dataset.stage;
   if (stage !== undefined) return anchors[Number(stage)];
   const top = el.getBoundingClientRect().top + window.scrollY;
-  if (el === contact) return top + Math.max(0, (el.offsetHeight - vh) / 2);
+  if (el === contact) {
+    // el formulario queda centrado en el espacio libre bajo el header; si no entra, arriba de todo
+    const card = el.querySelector('.contact__inner').getBoundingClientRect();
+    const head = document.querySelector('.header').offsetHeight;
+    return card.top + window.scrollY - head - Math.max(12, (vh - head - card.height) / 2);
+  }
   return top;
 }
 
@@ -158,13 +163,57 @@ document.getElementById('year').textContent = new Date().getFullYear();
 
 /* ------------------------------------------------------------------ */
 /* Escena 3D                                                           */
+/* Si el 3D falla (un shader que no compila, la placa que pierde el    */
+/* contexto) o va demasiado lento, se reintenta en modo liviano; si    */
+/* tampoco anda, la página sigue sin 3D en vez de quedar en negro.     */
 /* ------------------------------------------------------------------ */
+const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+
+// El texto aparece apenas cargan las fuentes; el local 3D aparece con un fundido cuando sus
+// shaders terminan de compilarse (en algunas PC con Windows tarda unos segundos).
+Promise.race([document.fonts?.ready, wait(1500)]).then(() => root.classList.add('is-ready'));
+
 let experience = null;
-try {
-  experience = createExperience(canvas, { mobile: lowPower });
-} catch (err) {
-  console.warn('WebGL no disponible, se muestra la versión sin 3D.', err);
+let sceneReady = false;
+let firstFrame = true;
+
+function startScene(forceLite) {
+  sceneReady = false;
+  firstFrame = true;
+  root.classList.remove('scene-ready');
+  try {
+    experience = createExperience(canvas, { mobile: lowPower, forceLite });
+  } catch (err) {
+    showWithout3d(err);
+    return;
+  }
+  const exp = experience;
+  Promise.race([exp.ready, wait(20000)]).then(() => {
+    if (experience === exp) sceneReady = true;
+  });
+}
+
+function showWithout3d(reason) {
+  console.warn('Se muestra la versión sin 3D:', reason);
+  experience?.dispose();
+  experience = null;
+  root.classList.remove('scene-ready');
   root.classList.add('no-webgl');
+  onResize();
+}
+
+function onSceneFailure(reason) {
+  if (experience.lite) {
+    showWithout3d(reason);
+    return;
+  }
+  console.warn('El 3D falló en modo completo, se reintenta en modo liviano:', reason);
+  experience.dispose();
+  // un canvas nuevo: el contexto del anterior puede estar perdido
+  const fresh = canvas.cloneNode(false);
+  canvas.replaceWith(fresh);
+  canvas = fresh;
+  startScene(true);
 }
 
 const pointer = { x: 0, y: 0, tx: 0, ty: 0 };
@@ -190,7 +239,10 @@ measure();
 let sSmooth = stageFromScroll(window.scrollY);
 let shiftSmooth = 0;
 let last = performance.now();
-let firstFrame = true;
+
+// ?lite=1 / ?lite=0 fuerza el modo liviano o el completo (para probar)
+const liteParam = new URLSearchParams(location.search).get('lite');
+startScene(liteParam === null ? null : liteParam === '1');
 
 function frame(now) {
   const dt = Math.min(0.05, (now - last) / 1000);
@@ -204,22 +256,37 @@ function frame(now) {
   pointer.y += (pointer.ty - pointer.y) * k;
 
   updateUi(sTarget);
-  if (experience) {
+  if (experience && sceneReady) {
     // al llegar al contacto, el local se corre para dejar lugar al formulario
     const top = contact.getBoundingClientRect().top;
     const c = Math.min(1, Math.max(0, 1 - top / window.innerHeight));
     shiftSmooth += (c - shiftSmooth) * k;
     experience.setShift(shiftSmooth);
-    experience.render(now / 1000, dt, sSmooth, pointer, reducedMotion);
+    let failure;
+    try {
+      experience.render(now / 1000, dt, sSmooth, pointer, reducedMotion);
+      failure = experience.failed();
+    } catch (err) {
+      failure = err;
+    }
+    if (failure) onSceneFailure(failure);
   }
 
-  if (firstFrame) {
+  if (firstFrame && sceneReady && experience) {
     firstFrame = false;
-    requestAnimationFrame(() => root.classList.add('is-ready'));
+    requestAnimationFrame(() => root.classList.add('scene-ready'));
   }
   requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);
 
 // para depurar desde la consola
-if (import.meta.env.DEV) window.__tecton = { stage: () => sSmooth, anchors: () => anchors, experience };
+if (import.meta.env.DEV) {
+  window.__tecton = {
+    stage: () => sSmooth,
+    anchors: () => anchors,
+    get experience() {
+      return experience;
+    },
+  };
+}
