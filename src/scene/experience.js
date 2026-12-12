@@ -225,8 +225,25 @@ export function createExperience(canvas, { mobile = false, forceLite = null } = 
     renderer.toneMappingExposure = 0.95 + 0.1 * lit;
     bloom.strength = 0.7 + 0.25 * smooth(4, 5, s);
 
+    const sceneTarget = composer.readBuffer; // donde quedan la escena y el bloom antes de la salida
     composer.render(dt);
+    checkNaN(sceneTarget, dt);
     adapt();
+  }
+
+  // Red de seguridad: un NaN en algún shader (en alguna placa) se esparce con el bloom y deja
+  // todo en negro sin que se pierda el contexto. Cada ~2 s se lee el píxel central de la imagen
+  // HDR; si es NaN o infinito, main.js reintenta en modo liviano o sigue sin 3D.
+  const probe = new Uint16Array(4);
+  let probeIn = 0.5;
+  function checkNaN(target, dt) {
+    probeIn -= dt;
+    if (probeIn > 0 || failure) return;
+    probeIn = 2;
+    probe.fill(0);
+    renderer.readRenderTargetPixels(target, target.width >> 1, target.height >> 1, 1, 1, probe);
+    // half float: exponente en 1 = NaN o infinito
+    if (probe.some((h) => (h & 0x7c00) === 0x7c00)) failure = 'nan';
   }
 
   function dispose() {

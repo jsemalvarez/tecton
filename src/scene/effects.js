@@ -37,8 +37,10 @@ export function makeCable(path, { radius = 0.016, color = '#24272d', glow = '#3f
         float head = uFill * uLen;
         float filled = 1.0 - smoothstep(head - 0.35, head, d);
         float powered = step(0.0005, uFill);
-        float front = exp(-pow((d - head) / 0.16, 2.0)) * powered * (1.0 - step(0.9995, uFill));
-        float pulse = pow(0.5 + 0.5 * sin(d * 5.0 - uTime * 7.0), 10.0);
+        // pow() con base negativa da NaN en algunas placas: fx*fx y max(..., 0.0)
+        float fx = (d - head) / 0.16;
+        float front = exp(-fx * fx) * powered * (1.0 - step(0.9995, uFill));
+        float pulse = pow(max(0.5 + 0.5 * sin(d * 5.0 - uTime * 7.0), 0.0), 10.0);
         float glow = filled * powered * (0.35 + 1.4 * pulse) * uPower + front * 4.0;
         totalEmissiveRadiance += uGlow * glow;`,
       );
@@ -108,8 +110,13 @@ export function makeLightCone({ top = 0.12, bottom = 0.8, height = 1.2, color = 
       varying vec3 vN;
       varying vec3 vView;
       void main() {
-        float edge = pow(abs(dot(normalize(vN), normalize(vView))), 2.2);
-        float fall = pow(1.0 - vY, 1.8) * smoothstep(0.0, 0.08, vY);
+        // Con MSAA los varyings se extrapolan en los bordes del cono: vY puede pasarse de 1 y
+        // pow() con base negativa da NaN (en NVIDIA), que el bloom esparce por toda la pantalla.
+        float y = clamp(vY, 0.0, 1.0);
+        vec3 n = vN * inversesqrt(max(dot(vN, vN), 1e-8));
+        vec3 v = vView * inversesqrt(max(dot(vView, vView), 1e-8));
+        float edge = pow(abs(dot(n, v)), 2.2);
+        float fall = pow(1.0 - y, 1.8) * smoothstep(0.0, 0.08, y);
         float a = edge * fall * uIntensity * 0.42;
         gl_FragColor = vec4(uColor * a, a);
       }`,
